@@ -1,5 +1,5 @@
 
-name: Build KINGS Music Assist APK
+name: Inspect KINGS Music Assist ZIP
 
 on:
   workflow_dispatch:
@@ -8,44 +8,15 @@ on:
       - main
 
 jobs:
-  build:
+  inspect:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Set up Java
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: Install Android build packages
+      - name: Inspect repository and ZIP
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Extract project
-        run: |
-          unzip -q KINGS-Music-Assist-v0.4.0.zip -d project
-          cp -R project/app ./app
-          cp project/settings.gradle.kts .
-          cp project/build.gradle.kts .
-          cp project/gradle.properties .
-
-      - name: Build APK
-        run: gradle :app:assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: KINGS-Music-Assist-APK-v0.4.0
-          path: app/build/outputs/apk/debug/app-debug.apk
+          echo "=== Repository files ==="
+          ls -la
+          echo "=== ZIP files ==="
+          unzip -l KINGS-Music-Assist-v0.4.0.zip
