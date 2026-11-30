@@ -14,7 +14,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v4
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -22,29 +23,42 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract Android project
+      - name: Extract Android project ZIP
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip
-          ZIP_FILE=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          ZIP_FILE=$(find . -maxdepth 1 -type f -name '*.zip' | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: Project ZIP not found in repository root."
+            exit 1
+          fi
+          mkdir -p /tmp/kings-project
           unzip -o "$ZIP_FILE" -d /tmp/kings-project
-          cp -R /tmp/kings-project/KINGS-Music-Assist-Android-Project/app ./app
-          cp /tmp/kings-project/KINGS-Music-Assist-Android-Project/settings.gradle.kts .
-          cp /tmp/kings-project/KINGS-Music-Assist-Android-Project/build.gradle.kts .
-          cp /tmp/kings-project/KINGS-Music-Assist-Android-Project/gradle.properties .
+          PROJECT_DIR=$(find /tmp/kings-project -name settings.gradle.kts -printf '%h\n' | head -n 1)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: settings.gradle.kts not found in ZIP."
+            exit 1
+          fi
+          cp -R "$PROJECT_DIR"/. .
+          test -d app || { echo "ERROR: app folder is missing."; exit 1; }
+          test -f app/build.gradle.kts || { echo "ERROR: app/build.gradle.kts is missing."; exit 1; }
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android platform
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERROR: Android SDK manager not found."
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build APK
+      - name: Build Android APK
         run: gradle :app:assembleDebug
 
       - name: Upload APK
@@ -52,3 +66,4 @@ jobs:
         with:
           name: KINGS-Music-Assist-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
